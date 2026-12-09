@@ -275,8 +275,14 @@ void signalExtraction(bool ispO, bool isMC, const char *caseName, const char *me
         TFile* sPlotFile = TFile::Open(sPlotFileName.c_str());
         RooDataSet* sPlotDs = (RooDataSet*) sPlotFile->Get(Form("sPlotDS_%s", rangeLabel.c_str()));
         sPlotDs = (RooDataSet*) sPlotDs->reduce(Form("%s", dsCuts.c_str()));
-        RooDataSet* sPlotDsS = (RooDataSet*) sPlotDs->reduce("fJpsi_mass_sw > 0 && fJpsi_mass_sw < 50");
-        RooDataSet* sPlotDsB = (RooDataSet*) sPlotDs->reduce("fBkg_mass_sw > 0 && fBkg_mass_sw < 50");
+        // Keep the negative sWeights (sPlot only subtracts the other species if all weights are used).
+        // With w > 0 only, the signal sample sums to 1.3-1.7x N_J/psi (the excess is background, largest
+        // at low pT); this widens the "prompt" resolution and biases fb. Set to false for the old behaviour.
+        const bool keepNegativeSWeights = true;
+        const char* sigCut = keepNegativeSWeights ? "fJpsi_mass_sw > -50 && fJpsi_mass_sw < 50" : "fJpsi_mass_sw > 0 && fJpsi_mass_sw < 50";
+        const char* bkgCut = keepNegativeSWeights ? "fBkg_mass_sw > -50 && fBkg_mass_sw < 50" : "fBkg_mass_sw > 0 && fBkg_mass_sw < 50";
+        RooDataSet* sPlotDsS = (RooDataSet*) sPlotDs->reduce(sigCut);
+        RooDataSet* sPlotDsB = (RooDataSet*) sPlotDs->reduce(bkgCut);
         cout << "[INFO] found and reduced the sPlot "<< endl;
         
         const RooArgSet* varSet = sPlotDs->get();
@@ -284,6 +290,8 @@ void signalExtraction(bool ispO, bool isMC, const char *caseName, const char *me
         RooDataSet* sPlotDsBkg = new RooDataSet("sPlotDsBkg", "Background-weighted dataset", sPlotDsB, *varSet, 0, "fBkg_mass_sw");
         cout << "[DEBUG] sPlotDsSig entries = " << sPlotDsSig->numEntries() << endl;
         cout << "[DEBUG] sPlotDsSig sumEntries = " << sPlotDsSig->sumEntries() << endl;
+        cout << "[DEBUG] sPlotDsBkg entries = " << sPlotDsBkg->numEntries() << endl;
+        cout << "[DEBUG] sPlotDsBkg sumEntries = " << sPlotDsBkg->sumEntries() << endl;
         ws->import(*sPlotDsSig);
         ws->import(*sPlotDsBkg);
       }

@@ -71,7 +71,7 @@ void BuildPDF(RooWorkspace* ws, map<string, string>& parIni, bool isMC, bool fit
 
     ws->import(*var);
   }
-  
+
   if (fitMass) buildPDF_mass(ws, parIni, isMC);
   if (fitTauz) {
     buildPDF_tauzRes(ws, parIni);
@@ -374,12 +374,22 @@ void setDefaultParameters(map<string, string>& parIni, double nEntriesDS) {
   // varMap["fb_tauzSig"] = {0.1, 0.1, 0.6};
   varMap["lambdaDssNpr_tauzSig"] = {0.0014, 0.0001, 0.0050};
   
-  varMap["fDfssNpr_tauzBkg"] = {0.8, 0.2, 0.9};
-  varMap["fDNpr_tauzBkg"] = {0.9, 0.2, 0.95};
-  varMap["fb_tauzBkg"] = {0.8, 0., 1.};
-  varMap["lambdaDssNpr_tauzBkg"] = {0.055, 0.0001, 0.08};
-  varMap["lambdaDfNpr_tauzBkg"] = {0.030, 0.00001, 0.08};
-  varMap["lambdaDdsNpr_tauzBkg"] = {0.045, 0.0001, 0.08};
+  // tauz background (TripleDecay). Same for every pT bin for now.
+  // Old limits: fractions stuck at 0.2/0.9 and lambdas stuck at 0.08 (OO, Dec 2026).
+  //  - The fractions are physical in [0, 1]; the old [0.2, 0.9(5)] walls were hit.
+  //  - The old lambda starts (0.03-0.055 ns) are longer than the +-0.02 ns fit window: the exponential
+  //    is flat there, the gradient vanishes and MIGRAD drifts to the 0.08 wall. The data tails fall with
+  //    ~0.005-0.01 ns and the core with ~0.001 ns, so start there.
+  //  - Upper limit 0.03 ns (1.5x the window half-width): beyond that the component is flat anyway.
+  //  - The double-sided decay describes the narrow core, the single-sided/flipped ones the longer tails.
+  //    Giving them different ranges stops them from swapping roles between bins.
+  //  - Lower limits are raised further by protectDecayLambdas() if the resolution is wide.
+  varMap["fDfssNpr_tauzBkg"] = {0.5, 0., 1.};
+  varMap["fDNpr_tauzBkg"] = {0.5, 0., 1.};
+  varMap["fb_tauzBkg"] = {0.5, 0., 1.};
+  varMap["lambdaDssNpr_tauzBkg"] = {0.005, 0.001, 0.03};
+  varMap["lambdaDfNpr_tauzBkg"] = {0.005, 0.001, 0.03};
+  varMap["lambdaDdsNpr_tauzBkg"] = {0.0012, 0.0003, 0.005};
   
   for (auto it = varMap.begin(); it != varMap.end(); ++it) {
     cout << "[INFO] adding the input file parameters for " << it->first << endl;
@@ -755,7 +765,29 @@ RooFitResult* runFitPass(RooAbsPdf* pdf, RooAbsData* data, bool extended, const 
                     RooFit::PrintEvalErrors(3));
 }
 
-RooFitResult* robustFitTo(RooAbsPdf* pdf, RooAbsData* data, bool extended, const char* rangeName = nullptr) {
+// Reduce `data` to the current range of every observable of `pdf`. Changing a RooRealVar's range does
+// not remove entries already stored outside it (tauz is booked in [-0.07, 0.07], the fits use +-0.02).
+// Those entries still enter the likelihood while the pdf is normalised on the narrower range, which
+// pulls the decay lengths to their upper walls and makes the model overshoot the edges of the window.
+RooAbsData* reduceToFitRange(RooAbsPdf* pdf, RooAbsData* data) {
+  std::unique_ptr<RooArgSet> obs{pdf->getObservables(*data)};
+  std::string cut;
+  for (RooAbsArg* arg : *obs) {
+    RooRealVar* x = dynamic_cast<RooRealVar*>(arg);
+    if (!x) continue;
+    if (!cut.empty()) cut += " && ";
+    cut += Form("%s >= %.10g && %s <= %.10g", x->GetName(), x->getMin(), x->GetName(), x->getMax());
+  }
+  if (cut.empty()) return nullptr;
+  RooAbsData* reduced = data->reduce(RooFit::Cut(cut.c_str()));
+  cout << "[INFO] reduceToFitRange(" << data->GetName() << "): " << cut << " -> " << reduced->numEntries() << " / "
+       << data->numEntries() << " entries, sum of weights " << reduced->sumEntries() << " / " << data->sumEntries() << endl;
+  return reduced;
+}
+
+RooFitResult* robustFitTo(RooAbsPdf* pdf, RooAbsData* dataIn, bool extended, const char* rangeName = nullptr) {
+  std::unique_ptr<RooAbsData> reduced{rangeName ? nullptr : reduceToFitRange(pdf, dataIn)};
+  RooAbsData* data = reduced ? reduced.get() : dataIn;
   RooFitResult* result = runFitPass(pdf, data, extended, rangeName, 1);
   if (!fitFailed(result)) return result;
 

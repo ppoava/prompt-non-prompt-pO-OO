@@ -31,56 +31,20 @@
 #include "BuildPDF.C"
 #include "plotUtils.h"
 
-
-/*
-// Returns the number of problems found. 'expect' entries: name -> "fixed", "free" or "biased:<lo>,<hi>"
-int checkParamState(RooWorkspace* ws, const std::map<std::string, std::string>& expect, const char* label) {
-  int nBad = 0;
-  cout << "\n[CHECK] ===== parameter state: " << label << " =====" << endl;
-  for (const auto& [name, how] : expect) {
-    RooRealVar* var = ws->var(name.c_str());
-    if (!var) { cout << "  [FAIL] " << name << " : NOT IN WORKSPACE" << endl; ++nBad; continue; }
-
-    const double val = var->getVal();
-    const double err = var->getError();
-    std::string status;
-    bool bad = false;
-
-    if (how == "fixed") {
-      if (!var->isConstant()) { status = "expected FIXED but is FLOATING"; bad = true; }
-      else status = "fixed";
-    }
-    else if (how == "free") {
-      if (var->isConstant()) { status = "expected FREE but is CONSTANT"; bad = true; }
-      else status = "free";
-    }
-    else if (how.rfind("biased:", 0) == 0) {
-      // "biased:<lo>,<hi>"
-      const size_t comma = how.find(',');
-      const double lo = std::stod(how.substr(7, comma - 7));
-      const double hi = std::stod(how.substr(comma + 1));
-      if (var->isConstant()) { status = "expected BIASED (floating) but is CONSTANT"; bad = true; }
-      else if (std::abs(var->getMin() - lo) > 1e-9 || std::abs(var->getMax() - hi) > 1e-9) {
-        status = Form("range mismatch: got [%.6g, %.6g], expected [%.6g, %.6g]", var->getMin(), var->getMax(), lo, hi);
-        bad = true;
-      }
-      else status = Form("floating in [%.6g, %.6g]", lo, hi);
-    }
-
-    if (std::isnan(val) || std::isinf(val)) { status += " / VALUE IS NaN or INF"; bad = true; }
-    if (val <= var->getMin() + 1e-12 || val >= var->getMax() - 1e-12) {
-      status += Form(" / AT OR ON BOUNDARY [%.6g, %.6g]", var->getMin(), var->getMax());
-      bad = true; // flag it; not always fatal but a prime HESSE killer
-    }
-
-    cout << Form("  [%s] %-28s = %-14.6g +/- %-10.4g  %s",
-                 bad ? "WARN" : " OK ", name.c_str(), val, err, status.c_str()) << endl;
-    if (bad) ++nBad;
+// All yields of totPDF_mass must be given to SPlot. For each species SPlot sets the listed yields to 0
+// and the one of that species to 1 to get the species pdf; an unlisted yield (fPsi2s_mass) keeps its
+// fitted value, so the "J/psi" and "background" pdfs become mostly psi(2S). The sWeights then reach
+// +-10 instead of ~[-0.3, 1.2], and the positive-weight signal sample is dominated by background.
+RooArgList sPlotYields(RooWorkspace* ws) {
+  RooArgList yields(*ws->var("fJpsi_mass"), *ws->var("fBkg_mass"));
+  RooRealVar* nPsi2s = ws->var("fPsi2s_mass");
+  if (nPsi2s && ws->pdf("totPDF_mass")->dependsOn(*nPsi2s)) {
+    if (nPsi2s->isConstant()) cout << "[WARNING] fPsi2s_mass is constant; SPlot will still treat it as a species" << endl;
+    yields.add(*nPsi2s);
   }
-  cout << "[CHECK] " << (nBad ? Form("%d problem(s) found", nBad) : string("all good")) << endl;
-  return nBad;
+  cout << "[INFO] SPlot yields:"; for (auto* y : yields) cout << " " << y->GetName(); cout << endl;
+  return yields;
 }
-*/
 
 //___________________________________________________________________________________________________________
 //___________________________________________________________________________________________________________
@@ -159,7 +123,7 @@ map<string, double> SignalExtraction1Fit(map<string, string>& parIni, RooWorkspa
       std::cout << "[INFO] Applying iterative fitting on background function in 1D mass fits" << std::endl;
       RooFitResult* fitResult_mass = ws->pdf("totPDF_mass")->fitTo(*ws->data("data"), Extended(kTRUE), SumW2Error(true), RooFit::Save());
       RooDataSet* sPlotDs = (RooDataSet*) ws->data("data")->Clone("data_sPlot");
-      RooStats::SPlot* sData = new RooStats::SPlot("sData", "sPlot", *sPlotDs, ws->pdf("totPDF_mass"), RooArgList(*ws->var("fJpsi_mass"), *ws->var("fBkg_mass")));
+      RooStats::SPlot* sData = new RooStats::SPlot("sData", "sPlot", *sPlotDs, ws->pdf("totPDF_mass"), sPlotYields(ws));
       ws->import(*sPlotDs);
     }
     else {
@@ -171,7 +135,7 @@ map<string, double> SignalExtraction1Fit(map<string, string>& parIni, RooWorkspa
       if (!isMC) {
         if (doSplot || doSplot_binned) {
           RooDataSet* sPlotDs = (RooDataSet*) ws->data("data")->Clone("data_sPlot");
-          RooStats::SPlot* sData = new RooStats::SPlot("sData", "sPlot", *sPlotDs, ws->pdf("totPDF_mass"), RooArgList(*ws->var("fJpsi_mass"), *ws->var("fBkg_mass")));
+          RooStats::SPlot* sData = new RooStats::SPlot("sData", "sPlot", *sPlotDs, ws->pdf("totPDF_mass"), sPlotYields(ws));
           ws->import(*sPlotDs);
 
           // Investigate the sWeights
@@ -606,6 +570,7 @@ map<string, double> SignalExtraction1Fit(map<string, string>& parIni, RooWorkspa
       // ws->var("tauz")->setRange(tauzMinFitting, tauzMaxFitting);
       // RooFitResult* fitResult_tauzBkg = ws->pdf("tauzBkgPDF")->fitTo(*ws->data(bkgDataSet), Extended(false), SumW2Error(true), RooFit::Save());
       protectDecayLambdas(ws, ws->pdf("tauzBkgPDF"));
+      ws->var("tauz")->setRange(tauzMinFitting, tauzMaxFitting);
       RooFitResult* fitResult_tauzBkg = robustFitTo(ws->pdf("tauzBkgPDF"), ws->data(bkgDataSet), false);
       cout << "[INFO] done with tauz bkg fit" << endl;
       fixParPDF(ws, fitResult_tauzBkg, parIni, ispO, rangeLabel, caseName, 0, 0, 0, 1, 0);
