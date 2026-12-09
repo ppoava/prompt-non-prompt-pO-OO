@@ -466,6 +466,7 @@ map<string, double> SignalExtraction1Fit(map<string, string>& parIni, RooWorkspa
       cout << "[INFO] xMaxRes = " << xMaxRes << " ns" << endl;
       ws->var("mean_tauzRes")->setVal(xMaxRes);
       ws->var("mean_tauzRes")->setConstant(kTRUE);
+      initVarMeansTauzRes(ws, parIni, xMaxRes);
       // double bias = 0;
       // ws->var("mean_tauzRes")->setMin(ws->var("mean_tauzRes")->getVal() - bias * std::abs(ws->var("mean_tauzRes")->getVal()));
       // ws->var("mean_tauzRes")->setMax(ws->var("mean_tauzRes")->getVal() + bias * std::abs(ws->var("mean_tauzRes")->getVal()));
@@ -593,6 +594,7 @@ map<string, double> SignalExtraction1Fit(map<string, string>& parIni, RooWorkspa
     // xMaxRes = 0.;
     cout << "[INFO] xMaxRes = " << xMaxRes << " ns" << endl;
     ws->var("mean_tauzRes")->setVal(xMaxRes);
+    initVarMeansTauzRes(ws, parIni, xMaxRes);
     // double bias = 0.2;
     // ws->var("mean_tauzRes")->setMin(ws->var("mean_tauzRes")->getVal() - bias * std::abs(ws->var("mean_tauzRes")->getVal()));
     // ws->var("mean_tauzRes")->setMax(ws->var("mean_tauzRes")->getVal() + bias * std::abs(ws->var("mean_tauzRes")->getVal()));
@@ -799,10 +801,7 @@ map<string, double> SignalExtraction1Fit(map<string, string>& parIni, RooWorkspa
     else if (fitNpTauz && doSplot) { cout << "[INFO] Plotting unbinned non-prompt tauz dataset: " << tauzPlotData->GetName() << endl; }
     tauzPlotData->plotOn(tauzResFrame, Name("tauzData"), DataError(RooAbsData::SumW2)); legendEntries["tauzData"] = {"sPlot signal-like data", "P"};
 
-    int nGauss = 0;
-    if (parIni["model_tauzRes"]=="Gauss2") nGauss = 2;
-    else if (parIni["model_tauzRes"]=="Gauss3" || parIni["model_tauzRes"]=="Gauss3VarMeans") nGauss = 3;
-    else if (parIni["model_tauzRes"]=="Gauss4") nGauss = 4;
+    int nGauss = nGaussTauzRes(parIni); // 2, 3 or 4 (also for the VarMeans models), 0 for CB/extCB
     if (!fitNpTauz) {
       for (int i=0; i<nGauss; i++) {
         ws->pdf("tauzResPDF")->plotOn(tauzResFrame, Components(RooArgSet(*ws->pdf(Form("gauss%d_tauzRes", i)))), Name(Form("gauss%d_tauzRes", i)), LineColor(kBlue+i), LineStyle(2+i)); legendEntries[Form("gauss%d_tauzRes", i)] = {Form("gaussian %d", i),"L"};
@@ -954,10 +953,7 @@ map<string, double> SignalExtraction1Fit(map<string, string>& parIni, RooWorkspa
     ws->Print(); 
     // change this line to display only the negative data points (or all data points)
     ws->data(sigDataSet)->plotOn(tauzResFrame, Name(sigDataSet), DataError(RooAbsData::SumW2)); legendEntries["sPlotDsSigNeg"] = {"sPlot signal-like data","P"};
-    int nGauss = 0;
-    if (parIni["model_tauzRes"]=="Gauss2") nGauss = 2;
-    else if (parIni["model_tauzRes"]=="Gauss3" || parIni["model_tauzRes"]=="Gauss3VarMeans") nGauss = 3;
-    else if (parIni["model_tauzRes"]=="Gauss4") nGauss = 4;
+    int nGauss = nGaussTauzRes(parIni); // 2, 3 or 4 (also for the VarMeans models), 0 for CB/extCB
     if (!fitNpTauz) {
       for (int i=0; i<nGauss; i++) {
         ws->pdf("tauzResPDF")->plotOn(tauzResFrame, Components(RooArgSet(*ws->pdf(Form("gauss%d_tauzRes", i)))), Name(Form("gauss%d_tauzRes", i)), LineColor(kBlue+i), LineStyle(2+i)); legendEntries[Form("gauss%d_tauzRes", i)] = {Form("gaussian %d", i),"L"};

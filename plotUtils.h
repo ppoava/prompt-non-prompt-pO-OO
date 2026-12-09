@@ -53,9 +53,11 @@ string varFancyLabel(string varLabel="") {
   fancyLabels["mean0_tauzRes"] = "#tau_{z0;0}";
   fancyLabels["mean1_tauzRes"] = "#tau_{z0;1}";
   fancyLabels["mean2_tauzRes"] = "#tau_{z0;2}";
+  fancyLabels["mean3_tauzRes"] = "#tau_{z0;3}";
   fancyLabels["free_mean0_tauzRes"] = "#tau_{z0;0}";
   fancyLabels["free_mean1_tauzRes"] = "#tau_{z0;1}";
   fancyLabels["free_mean2_tauzRes"] = "#tau_{z0;2}";
+  fancyLabels["free_mean3_tauzRes"] = "#tau_{z0;3}";
   fancyLabels["sigma0_tauzRes"] = "#sigma_{0}^{#tau_{z}}";
   fancyLabels["sigma1_tauzRes"] = "#sigma_{1}^{#tau_{z}}";
   fancyLabels["sigma2_tauzRes"] = "#sigma_{2}^{#tau_{z}}";
@@ -180,6 +182,8 @@ TLatex *varLatex (RooWorkspace *ws, map<string, string> parIni, double chi2ndf, 
     // TODO: sometimes it might be useful to display them... comment this line below
     if (it->first.rfind("free_", 0) == 0) continue;
     if (it->first.find("fit")!=std::string::npos || it->first.find("model")!=std::string::npos) continue;
+    // With variable means (Gauss3VarMeans/Gauss4VarMeans) the common mean_tauzRes is not used by the model
+    if (it->first == "mean_tauzRes" && varMeansTauzRes(parIni)) continue;
     // if (ws->var(it->first.c_str())->isConstant()) continue;
     if (fitMass && fitTauz) {
       if (!(it->first.find("_tauzMass")!=std::string::npos || it->first.find("_tauzSig")!=std::string::npos)) // include the lambda for the tauz nonprompt

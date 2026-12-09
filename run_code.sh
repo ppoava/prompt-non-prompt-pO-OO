@@ -24,6 +24,9 @@ PO_CASE_MC="fineBins_copy"
 OO_CASE="fineBins_VWG_4Gaussians"
 OO_CASE_MC="fineBins_VWG_4Gaussians"
 
+# PO_CASE="fineBins_copy_3GaussVarMeans"
+# OO_CASE="fineBins_VWG_4GaussVarMeans"
+
 # Signal extraction method
 METHOD="sPlot"
 

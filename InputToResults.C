@@ -188,6 +188,8 @@ void signalExtraction(bool ispO, bool isMC, const char *caseName, const char *me
       double sigma_mass_err;
       double mean_tauzRes;
       double mean_tauzRes_err;
+      double meanN_tauzRes[4];     // mean0..3_tauzRes (Gauss3VarMeans / Gauss4VarMeans), NaN otherwise
+      double meanN_tauzRes_err[4];
       double sigma0_tauzRes;
       double sigma0_tauzRes_err;
       double sigma1_tauzRes;
@@ -394,6 +396,10 @@ void signalExtraction(bool ispO, bool isMC, const char *caseName, const char *me
     summaryRow.sigma_mass_err = getResult("sigma_mass_err");
     summaryRow.mean_tauzRes = getResult("mean_tauzRes");
     summaryRow.mean_tauzRes_err = getResult("mean_tauzRes_err");
+    for (int iG = 0; iG < 4; iG++) {
+      summaryRow.meanN_tauzRes[iG] = getResult(Form("mean%d_tauzRes", iG));
+      summaryRow.meanN_tauzRes_err[iG] = getResult(Form("mean%d_tauzRes_err", iG));
+    }
     summaryRow.sigma0_tauzRes = getResult("sigma0_tauzRes");
     summaryRow.sigma0_tauzRes_err = getResult("sigma0_tauzRes_err");
     summaryRow.sigma1_tauzRes = getResult("sigma1_tauzRes");
@@ -491,6 +497,10 @@ void signalExtraction(bool ispO, bool isMC, const char *caseName, const char *me
     << "Jpsi_mass (GeV/c2)\t"
     << "Jpsi_sigma (GeV/c2)\t"
     << "mean_tauzRes (ns)\t"
+    << "mean0_tauzRes (ns)\t"
+    << "mean1_tauzRes (ns)\t"
+    << "mean2_tauzRes (ns)\t"
+    << "mean3_tauzRes (ns)\t"
     << "sigma0_tauzRes (ns)\t"
     << "sigma1_tauzRes (ns)\t"
     << "sigma2_tauzRes (ns)\t"
@@ -526,6 +536,10 @@ void signalExtraction(bool ispO, bool isMC, const char *caseName, const char *me
       << row.mean_mass << " (" << row.mean_mass_err << ")" << "\t"
       << row.sigma_mass << " (" << row.sigma_mass_err << ")" << "\t"
       << row.mean_tauzRes << " (" << row.mean_tauzRes_err << ")" << "\t"
+      << row.meanN_tauzRes[0] << " (" << row.meanN_tauzRes_err[0] << ")" << "\t"
+      << row.meanN_tauzRes[1] << " (" << row.meanN_tauzRes_err[1] << ")" << "\t"
+      << row.meanN_tauzRes[2] << " (" << row.meanN_tauzRes_err[2] << ")" << "\t"
+      << row.meanN_tauzRes[3] << " (" << row.meanN_tauzRes_err[3] << ")" << "\t"
       << row.sigma0_tauzRes << " (" << row.sigma0_tauzRes_err << ")" << "\t"
       << row.sigma1_tauzRes << " (" << row.sigma1_tauzRes_err << ")" << "\t"
       << row.sigma2_tauzRes << " (" << row.sigma2_tauzRes_err << ")" << "\t"
